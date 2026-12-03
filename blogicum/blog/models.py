@@ -65,6 +65,9 @@ class Category(models.Model):
     )
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
 
+    def __str__(self):
+        return self.title
+
     class Meta:
         verbose_name = "категория"
         verbose_name_plural = "Категории"
@@ -78,6 +81,9 @@ class Location(models.Model):
         help_text="Снимите галочку, чтобы скрыть публикацию.",
     )
     created_at = models.DateTimeField("Добавлено", auto_now_add=True)
+
+    def __str__(self):
+        return self.name
 
     class Meta:
         verbose_name = "местоположение"
