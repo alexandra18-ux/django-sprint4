@@ -20,6 +20,10 @@ def visible_posts():
     )
 
 
+def comment_count_func(posts):
+    return posts.annotate(comment_count=Count("comment"))
+
+
 def comments_of_post(post):
     return Comment.objects.filter(
         post=post,
@@ -27,11 +31,7 @@ def comments_of_post(post):
 
 
 def index(request):
-    posts = (
-        visible_posts()
-        .annotate(comment_count=Count("comment"))
-        .order_by("-pub_date", "-pk")
-    )
+    posts = comment_count_func(visible_posts()).order_by("-pub_date", "-pk")
     page_obj = Paginator(posts, 10).get_page(request.GET.get("page"))
     return render(request, "blog/index.html", {"page_obj": page_obj})
 
@@ -42,13 +42,10 @@ def category_posts(request, category_slug):
         slug=category_slug,
         is_published=True,
     )
-    post_list = (
-        visible_posts()
-        .filter(
-            category=category,
-        )
-        .annotate(comment_count=Count("comment"))
-        .order_by("-pub_date", "-pk")
+    post_list = comment_count_func(
+        visible_posts().filter(category=category)
+    ).order_by(
+        "-pub_date", "-pk"
     )
 
     return render(
@@ -58,11 +55,11 @@ def category_posts(request, category_slug):
     )
 
 
-def post_detail(request, id):
+def post_detail(request, post_detail_id):
     posts = visible_posts()
     if request.user.is_authenticated:
         posts = posts | Post.objects.filter(author=request.user)
-    post = get_object_or_404(posts, pk=id)
+    post = get_object_or_404(posts, pk=post_detail_id)
     comments = comments_of_post(post)
     comment_form = CommentForm()
     return render(
@@ -79,11 +76,9 @@ def profile(request, username):
         if request.user == profile_user
         else visible_posts()
     )
-    posts = (
+    posts = comment_count_func(
         posts.filter(author=profile_user)
-        .annotate(comment_count=Count("comment"))
-        .order_by("-pub_date", "-pk")
-    )
+    ).order_by("-pub_date", "-pk")
 
     return render(
         request,
@@ -118,7 +113,7 @@ def create(request, post_id=None):
     if post_id is not None:
         post = get_object_or_404(Post, pk=post_id)
         if request.user != post.author:
-            return redirect("blog:post_detail", id=post.pk)
+            return redirect("blog:post_detail", post_detail_id=post.pk)
     if request.method == "POST":
         form = PostForm(request.POST, request.FILES, instance=post)
         if form.is_valid():
@@ -126,7 +121,7 @@ def create(request, post_id=None):
             saved_post.author = request.user
             saved_post.save()
             if post_id is not None:
-                return redirect("blog:post_detail", id=saved_post.pk)
+                return redirect("blog:post_detail", post_detail_id=saved_post.pk)
             return redirect("blog:profile", username=request.user.username)
     else:
         form = PostForm(instance=post)
@@ -165,7 +160,7 @@ def add_comment(request, post_id, comment_id=None):
                 comment.save()
             else:
                 form.save()
-            return redirect("blog:post_detail", id=post.pk)
+            return redirect("blog:post_detail", post_detail_id=post.pk)
     elif request.method == "GET" and comment is not None:
         form = CommentForm(instance=comment)
     else:
@@ -195,7 +190,7 @@ def delete_comment(request, post_id, comment_id):
     )
     if request.method == "POST":
         comment.delete()
-        return redirect("blog:post_detail", id=post.pk)
+        return redirect("blog:post_detail", post_detail_id=post.pk)
     return render(
         request,
         "blog/comment.html",
